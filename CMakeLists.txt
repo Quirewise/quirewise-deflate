@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.21)
 project(QuirewiseDeflate VERSION 0.9.0 LANGUAGES C)
 
 # Quirewise DEFLATE: standalone RFC 1951/1950/1952 codec with no dependencies.
-# Extracted from quirewise-base so PNG (and anything else that needs DEFLATE)
+# Standalone package so PNG (and anything else that needs DEFLATE)
 # can consume it as an ordinary package.
 
 include(GNUInstallDirs)
