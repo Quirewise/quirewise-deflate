@@ -91,92 +91,92 @@ int main(void)
     CHECK(qwdeflate_adler32(NULL, 0u) == 1u);
 
     CHECK(qwdeflate_inflate_raw(raw_stored_abc,
-        sizeof(raw_stored_abc), output, 3u));
+        sizeof(raw_stored_abc), output, 3u) == QW_STATUS_OK);
     CHECK(memcmp(output, "abc", 3u) == 0);
     CHECK(qwdeflate_inflate_raw(raw_stored_empty,
-        sizeof(raw_stored_empty), NULL, 0u));
-    CHECK(!qwdeflate_inflate_raw(raw_stored_abc,
-        sizeof(raw_stored_abc) - 1u, output, 3u));
-    CHECK(!qwdeflate_inflate_raw(raw_stored_abc,
-        sizeof(raw_stored_abc), output, 2u));
-    CHECK(!qwdeflate_inflate_raw(raw_stored_abc,
-        sizeof(raw_stored_abc), output, 4u));
-    CHECK(!qwdeflate_inflate_raw(raw_stored_empty,
-        sizeof(raw_stored_empty), NULL, 1u));
-    CHECK(!qwdeflate_inflate_raw(NULL, 0u, NULL, 0u));
+        sizeof(raw_stored_empty), NULL, 0u) == QW_STATUS_OK);
+    CHECK(qwdeflate_inflate_raw(raw_stored_abc,
+        sizeof(raw_stored_abc) - 1u, output, 3u) != QW_STATUS_OK);
+    CHECK(qwdeflate_inflate_raw(raw_stored_abc,
+        sizeof(raw_stored_abc), output, 2u) != QW_STATUS_OK);
+    CHECK(qwdeflate_inflate_raw(raw_stored_abc,
+        sizeof(raw_stored_abc), output, 4u) != QW_STATUS_OK);
+    CHECK(qwdeflate_inflate_raw(raw_stored_empty,
+        sizeof(raw_stored_empty), NULL, 1u) != QW_STATUS_OK);
+    CHECK(qwdeflate_inflate_raw(NULL, 0u, NULL, 0u) != QW_STATUS_OK);
 
     CHECK(qwdeflate_inflate_zlib(zlib_stored_abc,
-        sizeof(zlib_stored_abc), output, 3u));
+        sizeof(zlib_stored_abc), output, 3u) == QW_STATUS_OK);
     CHECK(memcmp(output, "abc", 3u) == 0);
     CHECK(qwdeflate_inflate_zlib(zlib_stored_empty,
-        sizeof(zlib_stored_empty), NULL, 0u));
+        sizeof(zlib_stored_empty), NULL, 0u) == QW_STATUS_OK);
     memcpy(compressed, zlib_stored_abc, sizeof(zlib_stored_abc));
     compressed[sizeof(zlib_stored_abc) - 1u] ^= 1u;
-    CHECK(!qwdeflate_inflate_zlib(compressed,
-        sizeof(zlib_stored_abc), output, 3u));
-    CHECK(!qwdeflate_inflate_zlib(dictionary_header,
-        sizeof(dictionary_header), output, 0u));
-    CHECK(!qwdeflate_inflate_zlib(zlib_stored_abc,
-        sizeof(zlib_stored_abc) - 1u, output, 3u));
+    CHECK(qwdeflate_inflate_zlib(compressed,
+        sizeof(zlib_stored_abc), output, 3u) != QW_STATUS_OK);
+    CHECK(qwdeflate_inflate_zlib(dictionary_header,
+        sizeof(dictionary_header), output, 0u) != QW_STATUS_OK);
+    CHECK(qwdeflate_inflate_zlib(zlib_stored_abc,
+        sizeof(zlib_stored_abc) - 1u, output, 3u) != QW_STATUS_OK);
 
     bounded_size = SIZE_MAX;
     CHECK(qwdeflate_inflate_raw_bounded(
         raw_stored_abc, sizeof(raw_stored_abc), output, 2u,
-        &bounded_size) == QWDEFLATE_INFLATE_OUTPUT_FULL);
+        &bounded_size) == QW_STATUS_ERR_RESOURCE_LIMIT);
     CHECK(bounded_size == 0u);
     CHECK(qwdeflate_inflate_raw_bounded(
         raw_stored_abc, sizeof(raw_stored_abc), output, 3u,
-        &bounded_size) == QWDEFLATE_INFLATE_OK);
+        &bounded_size) == QW_STATUS_OK);
     CHECK(bounded_size == 3u && memcmp(output, "abc", 3u) == 0);
     CHECK(qwdeflate_inflate_raw_bounded(
         raw_stored_abc, sizeof(raw_stored_abc) - 1u, output, 3u,
-        &bounded_size) == QWDEFLATE_INFLATE_ERROR);
+        &bounded_size) == QW_STATUS_ERR_FORMAT);
 
     bounded_size = SIZE_MAX;
     CHECK(qwdeflate_inflate_zlib_bounded(
         zlib_stored_abc, sizeof(zlib_stored_abc), output, 2u,
-        &bounded_size) == QWDEFLATE_INFLATE_OUTPUT_FULL);
+        &bounded_size) == QW_STATUS_ERR_RESOURCE_LIMIT);
     CHECK(bounded_size == 0u);
     CHECK(qwdeflate_inflate_zlib_bounded(
         zlib_stored_abc, sizeof(zlib_stored_abc), output, 3u,
-        &bounded_size) == QWDEFLATE_INFLATE_OK);
+        &bounded_size) == QW_STATUS_OK);
     CHECK(bounded_size == 3u && memcmp(output, "abc", 3u) == 0);
     CHECK(qwdeflate_inflate_zlib_bounded(
         zlib_stored_abc, sizeof(zlib_stored_abc), output, 3u, NULL) ==
-        QWDEFLATE_INFLATE_ERROR);
+        QW_STATUS_ERR_FORMAT);
 
     CHECK(qwdeflate_inflate_gzip(
-        gzip_stored_abc, sizeof(gzip_stored_abc), output, 3u));
+        gzip_stored_abc, sizeof(gzip_stored_abc), output, 3u) == QW_STATUS_OK);
     CHECK(memcmp(output, "abc", 3u) == 0);
     CHECK(qwdeflate_inflate_gzip(
-        gzip_stored_empty, sizeof(gzip_stored_empty), NULL, 0u));
-    CHECK(!qwdeflate_inflate_gzip(
-        gzip_stored_abc, sizeof(gzip_stored_abc), output, 2u));
+        gzip_stored_empty, sizeof(gzip_stored_empty), NULL, 0u) == QW_STATUS_OK);
+    CHECK(qwdeflate_inflate_gzip(
+        gzip_stored_abc, sizeof(gzip_stored_abc), output, 2u) != QW_STATUS_OK);
     memcpy(compressed, gzip_stored_abc, sizeof(gzip_stored_abc));
     compressed[sizeof(gzip_stored_abc) - 8u] ^= 1u;
-    CHECK(!qwdeflate_inflate_gzip(
-        compressed, sizeof(gzip_stored_abc), output, 3u));
+    CHECK(qwdeflate_inflate_gzip(
+        compressed, sizeof(gzip_stored_abc), output, 3u) != QW_STATUS_OK);
     memcpy(compressed, gzip_stored_abc, sizeof(gzip_stored_abc));
     compressed[3] = 0xe0u;
-    CHECK(!qwdeflate_inflate_gzip(
-        compressed, sizeof(gzip_stored_abc), output, 3u));
+    CHECK(qwdeflate_inflate_gzip(
+        compressed, sizeof(gzip_stored_abc), output, 3u) != QW_STATUS_OK);
     memcpy(compressed, gzip_stored_abc, sizeof(gzip_stored_abc));
     compressed[sizeof(gzip_stored_abc)] = 0u;
-    CHECK(!qwdeflate_inflate_gzip(
-        compressed, sizeof(gzip_stored_abc) + 1u, output, 3u));
+    CHECK(qwdeflate_inflate_gzip(
+        compressed, sizeof(gzip_stored_abc) + 1u, output, 3u) != QW_STATUS_OK);
     memcpy(compressed, gzip_stored_abc, sizeof(gzip_stored_abc));
     memcpy(compressed + sizeof(gzip_stored_abc), gzip_stored_abc,
            sizeof(gzip_stored_abc));
-    CHECK(!qwdeflate_inflate_gzip(
-        compressed, sizeof(gzip_stored_abc) * 2u, output, 3u));
+    CHECK(qwdeflate_inflate_gzip(
+        compressed, sizeof(gzip_stored_abc) * 2u, output, 3u) != QW_STATUS_OK);
 
     fixed_size = decode_hex(fixed_hex, fixed_stream, sizeof(fixed_stream));
     CHECK(fixed_size > 0u);
     CHECK(qwdeflate_inflate_raw(fixed_stream, fixed_size, output,
-        sizeof(fixed_expected) - 1u));
+        sizeof(fixed_expected) - 1u) == QW_STATUS_OK);
     CHECK(memcmp(output, fixed_expected, sizeof(fixed_expected) - 1u) == 0);
-    CHECK(!qwdeflate_inflate_raw(fixed_stream, fixed_size, output,
-        sizeof(fixed_expected) - 2u));
+    CHECK(qwdeflate_inflate_raw(fixed_stream, fixed_size, output,
+        sizeof(fixed_expected) - 2u) != QW_STATUS_OK);
 
     dynamic_size = decode_hex(dynamic_hex, dynamic_stream,
                               sizeof(dynamic_stream));
@@ -185,7 +185,7 @@ int main(void)
     for (i = 0u; i < expected_size; ++i)
         output[i] = (uint8_t)dynamic_pattern[i % (sizeof(dynamic_pattern) - 1u)];
     CHECK(qwdeflate_inflate_raw(dynamic_stream, dynamic_size,
-                                     compressed, expected_size));
+                                     compressed, expected_size) == QW_STATUS_OK);
     CHECK(memcmp(compressed, output, expected_size) == 0);
 
     CHECK(qwdeflate_raw_stored_bound(0u) == 5u);
@@ -193,23 +193,23 @@ int main(void)
     CHECK(qwdeflate_raw_stored_bound(SIZE_MAX) == SIZE_MAX);
     CHECK(qwdeflate_zlib_stored_bound(SIZE_MAX) == SIZE_MAX);
     CHECK(qwdeflate_deflate_raw_stored(NULL, 0u, compressed,
-        sizeof(compressed), &encoded_size));
+        sizeof(compressed), &encoded_size) == QW_STATUS_OK);
     CHECK(encoded_size == sizeof(raw_stored_empty));
     CHECK(memcmp(compressed, raw_stored_empty, encoded_size) == 0);
     CHECK(qwdeflate_deflate_zlib_stored(NULL, 0u, compressed,
-        sizeof(compressed), &encoded_size));
+        sizeof(compressed), &encoded_size) == QW_STATUS_OK);
     CHECK(encoded_size == sizeof(zlib_stored_empty));
     CHECK(memcmp(compressed, zlib_stored_empty, encoded_size) == 0);
 
     for (i = 0u; i < sizeof(large_input); ++i)
         large_input[i] = (uint8_t)((i * 37u + i / 251u) & 0xffu);
     encoded_size = 123u;
-    CHECK(!qwdeflate_deflate_raw_stored(large_input,
-        sizeof(large_input), compressed, sizeof(compressed), &encoded_size));
+    CHECK(qwdeflate_deflate_raw_stored(large_input,
+        sizeof(large_input), compressed, sizeof(compressed), &encoded_size) != QW_STATUS_OK);
     CHECK(encoded_size == 0u);
     encoded_size = 123u;
-    CHECK(!qwdeflate_deflate_zlib_stored(large_input,
-        sizeof(large_input), compressed, sizeof(compressed), &encoded_size));
+    CHECK(qwdeflate_deflate_zlib_stored(large_input,
+        sizeof(large_input), compressed, sizeof(compressed), &encoded_size) != QW_STATUS_OK);
     CHECK(encoded_size == 0u);
 
     {
@@ -220,16 +220,16 @@ int main(void)
         uint8_t *large_zlib = (uint8_t *)malloc(zlib_bound);
         CHECK(large_encoded && large_decoded && large_zlib);
         CHECK(qwdeflate_deflate_raw_stored(large_input,
-            sizeof(large_input), large_encoded, large_bound, &encoded_size));
+            sizeof(large_input), large_encoded, large_bound, &encoded_size) == QW_STATUS_OK);
         CHECK(encoded_size == large_bound);
         CHECK(qwdeflate_inflate_raw(large_encoded, encoded_size,
-            large_decoded, sizeof(large_input)));
+            large_decoded, sizeof(large_input)) == QW_STATUS_OK);
         CHECK(memcmp(large_input, large_decoded, sizeof(large_input)) == 0);
         CHECK(qwdeflate_deflate_zlib_stored(large_input,
-            sizeof(large_input), large_zlib, zlib_bound, &encoded_size));
+            sizeof(large_input), large_zlib, zlib_bound, &encoded_size) == QW_STATUS_OK);
         CHECK(encoded_size == zlib_bound);
         CHECK(qwdeflate_inflate_zlib(large_zlib, encoded_size,
-            large_decoded, sizeof(large_input)));
+            large_decoded, sizeof(large_input)) == QW_STATUS_OK);
         CHECK(memcmp(large_input, large_decoded, sizeof(large_input)) == 0);
         free(large_zlib);
         free(large_decoded);
@@ -237,11 +237,11 @@ int main(void)
     }
 
     encoded_size = 123u;
-    CHECK(!qwdeflate_deflate_raw_stored("abc", 3u, compressed,
-        7u, &encoded_size));
+    CHECK(qwdeflate_deflate_raw_stored("abc", 3u, compressed,
+        7u, &encoded_size) != QW_STATUS_OK);
     CHECK(encoded_size == 0u);
-    CHECK(!qwdeflate_deflate_raw_stored(NULL, 1u, compressed,
-        sizeof(compressed), &encoded_size));
+    CHECK(qwdeflate_deflate_raw_stored(NULL, 1u, compressed,
+        sizeof(compressed), &encoded_size) != QW_STATUS_OK);
 
     /* Compressing encoder: bounds, round trips, size win and stored fallback. */
     {
@@ -268,14 +268,14 @@ int main(void)
                 text[i] = (uint8_t)pattern[i % pattern_size];
         }
         CHECK(qwdeflate_deflate_raw(text, text_size, encoded, raw_bound,
-                                         &raw_size));
+                                         &raw_size) == QW_STATUS_OK);
         CHECK(raw_size < text_size / 4u);
-        CHECK(qwdeflate_inflate_raw(encoded, raw_size, decoded, text_size));
+        CHECK(qwdeflate_inflate_raw(encoded, raw_size, decoded, text_size) == QW_STATUS_OK);
         CHECK(memcmp(text, decoded, text_size) == 0);
         CHECK(qwdeflate_deflate_zlib(text, text_size, zlib, zlib_bound,
-                                          &zsize));
+                                          &zsize) == QW_STATUS_OK);
         CHECK(zsize == raw_size + 6u);
-        CHECK(qwdeflate_inflate_zlib(zlib, zsize, decoded, text_size));
+        CHECK(qwdeflate_inflate_zlib(zlib, zsize, decoded, text_size) == QW_STATUS_OK);
         CHECK(memcmp(text, decoded, text_size) == 0);
 
         /* Incompressible bytes must fall back to stored blocks and never grow
@@ -283,21 +283,21 @@ int main(void)
         for (i = 0u; i < text_size; ++i)
             text[i] = (uint8_t)((i * 131u + i / 7u) & 0xffu);
         CHECK(qwdeflate_deflate_raw(text, text_size, encoded, raw_bound,
-                                         &raw_size));
+                                         &raw_size) == QW_STATUS_OK);
         CHECK(raw_size <= qwdeflate_raw_stored_bound(text_size));
-        CHECK(qwdeflate_inflate_raw(encoded, raw_size, decoded, text_size));
+        CHECK(qwdeflate_inflate_raw(encoded, raw_size, decoded, text_size) == QW_STATUS_OK);
         CHECK(memcmp(text, decoded, text_size) == 0);
 
         /* Empty input and the capacity guard. */
         CHECK(qwdeflate_deflate_raw(NULL, 0u, encoded, raw_bound,
-                                         &raw_size));
-        CHECK(qwdeflate_inflate_raw(encoded, raw_size, decoded, 0u));
+                                         &raw_size) == QW_STATUS_OK);
+        CHECK(qwdeflate_inflate_raw(encoded, raw_size, decoded, 0u) == QW_STATUS_OK);
         encoded_size = 123u;
-        CHECK(!qwdeflate_deflate_raw(text, text_size, encoded,
-                                          raw_bound - 1u, &encoded_size));
+        CHECK(qwdeflate_deflate_raw(text, text_size, encoded,
+                                          raw_bound - 1u, &encoded_size) != QW_STATUS_OK);
         CHECK(encoded_size == 0u);
-        CHECK(!qwdeflate_deflate_raw(NULL, 1u, encoded, raw_bound,
-                                          &encoded_size));
+        CHECK(qwdeflate_deflate_raw(NULL, 1u, encoded, raw_bound,
+                                          &encoded_size) != QW_STATUS_OK);
         free(zlib);
         free(encoded);
         free(decoded);
@@ -314,17 +314,17 @@ int main(void)
         size_t packed_size = 0u;
         size_t plain_size = 0u;
         size_t i;
-        QwDeflateInflateStatus status;
+        QwStatus status;
         CHECK(data != NULL && packed != NULL && plain != NULL);
         for (i = 0u; i < size; ++i)
             data[i] = (uint8_t)((i % 10u == 0u) ? ('b' + (i % 7u)) : 'a');
         CHECK(qwdeflate_deflate_raw(data, size, packed, bound,
-                                         &packed_size));
+                                         &packed_size) == QW_STATUS_OK);
         CHECK(((packed[0] >> 1) & 3u) == 2u);
         CHECK(packed_size < size);
         status = qwdeflate_inflate_raw_bounded(packed, packed_size, plain,
                                                     size + 64u, &plain_size);
-        CHECK(status == QWDEFLATE_INFLATE_OK);
+        CHECK(status == QW_STATUS_OK);
         CHECK(plain_size == size);
         CHECK(memcmp(data, plain, size) == 0);
         free(data);

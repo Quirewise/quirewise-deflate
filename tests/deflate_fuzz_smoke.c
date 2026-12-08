@@ -65,7 +65,7 @@ static void inflate_guarded(const unsigned char *data, size_t size,
     size_t written = 0;
     int i;
     for (i = 0; i < 3; i++) {
-        QwDeflateInflateStatus status;
+        QwStatus status;
         buffer = (unsigned char *)malloc(expected + 2u * CANARY);
         if (buffer == NULL) {
             return;

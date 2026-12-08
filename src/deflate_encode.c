@@ -539,7 +539,7 @@ static int deflate_collect_tokens(const uint8_t *input, size_t input_size,
     return !tokens->failed;
 }
 
-int qwdeflate_deflate_raw(const uint8_t *input, size_t input_size,
+QwStatus qwdeflate_deflate_raw(const uint8_t *input, size_t input_size,
                                uint8_t *output, size_t output_capacity,
                                size_t *out_size)
 {
@@ -563,10 +563,10 @@ int qwdeflate_deflate_raw(const uint8_t *input, size_t input_size,
     size_t chosen_size;
     int dynamic_ok = 0;
 
-    if (!out_size) return 0;
+    if (!out_size) return QW_STATUS_ERR_FORMAT;
     *out_size = 0u;
-    if ((!input && input_size) || !output) return 0;
-    if (output_capacity < qwdeflate_raw_bound(input_size)) return 0;
+    if ((!input && input_size) || !output) return QW_STATUS_ERR_FORMAT;
+    if (output_capacity < qwdeflate_raw_bound(input_size)) return QW_STATUS_ERR_FORMAT;
 
     memset(&writer, 0, sizeof(writer));
     writer.data = output;
@@ -650,29 +650,29 @@ int qwdeflate_deflate_raw(const uint8_t *input, size_t input_size,
         size_t stored_size = qwdeflate_raw_stored_bound(input_size);
         if (stored_size != SIZE_MAX && chosen_size < stored_size) {
             *out_size = chosen_size;
-            return 1;
+            return QW_STATUS_OK;
         }
     }
     return qwdeflate_deflate_raw_stored(input, input_size, output,
                                              output_capacity, out_size);
 }
 
-int qwdeflate_deflate_zlib(const uint8_t *input, size_t input_size,
+QwStatus qwdeflate_deflate_zlib(const uint8_t *input, size_t input_size,
                                 uint8_t *output, size_t output_capacity,
                                 size_t *out_size)
 {
     size_t raw_size = 0u;
     uint32_t adler;
-    if (!out_size) return 0;
+    if (!out_size) return QW_STATUS_ERR_FORMAT;
     *out_size = 0u;
-    if ((!input && input_size) || !output) return 0;
-    if (output_capacity < qwdeflate_zlib_bound(input_size)) return 0;
+    if ((!input && input_size) || !output) return QW_STATUS_ERR_FORMAT;
+    if (output_capacity < qwdeflate_zlib_bound(input_size)) return QW_STATUS_ERR_FORMAT;
     /* 0x78 0x9C: deflate, 32 KiB window, default level, no preset dictionary. */
     output[0] = 0x78u;
     output[1] = 0x9cu;
-    if (!qwdeflate_deflate_raw(input, input_size, output + 2u,
-                                    output_capacity - 6u, &raw_size)) {
-        return 0;
+    if (qwdeflate_deflate_raw(input, input_size, output + 2u,
+                                   output_capacity - 6u, &raw_size) != QW_STATUS_OK) {
+        return QW_STATUS_ERR_FORMAT;
     }
     adler = qwdeflate_adler32(input, input_size);
     output[2u + raw_size] = (uint8_t)(adler >> 24);
@@ -680,5 +680,5 @@ int qwdeflate_deflate_zlib(const uint8_t *input, size_t input_size,
     output[4u + raw_size] = (uint8_t)(adler >> 8);
     output[5u + raw_size] = (uint8_t)adler;
     *out_size = raw_size + 6u;
-    return 1;
+    return QW_STATUS_OK;
 }

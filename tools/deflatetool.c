@@ -133,20 +133,20 @@ int main(int argc, char **argv) {
             return DEFLATE_EXIT_RESOURCE;
         }
         if (mode_is(mode, "raw")) {
-            if (!qwdeflate_deflate_raw(data, size, result, output_capacity,
-                                       &result_size)) {
+            if (qwdeflate_deflate_raw(data, size, result, output_capacity,
+                                      &result_size) != QW_STATUS_OK) {
                 free(result);
                 free(data);
                 return DEFLATE_EXIT_FORMAT;
             }
-        } else if (!qwdeflate_deflate_zlib(data, size, result, output_capacity,
-                                           &result_size)) {
+        } else if (qwdeflate_deflate_zlib(data, size, result, output_capacity,
+                                          &result_size) != QW_STATUS_OK) {
             free(result);
             free(data);
             return DEFLATE_EXIT_FORMAT;
         }
     } else if (strcmp(action, "--decode") == 0) {
-        int ok;
+        QwStatus ok;
         if (!have_size || output_capacity == 0u) {
             free(data);
             return DEFLATE_EXIT_USAGE;
@@ -167,7 +167,7 @@ int main(int argc, char **argv) {
             free(data);
             return DEFLATE_EXIT_USAGE;
         }
-        if (!ok) {
+        if (ok != QW_STATUS_OK) {
             free(result);
             free(data);
             return DEFLATE_EXIT_FORMAT;

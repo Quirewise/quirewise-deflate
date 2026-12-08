@@ -1,4 +1,5 @@
 #include <quirewise/deflate/deflate.h>
+#include "inflate_internal.h"
 
 #include <string.h>
 
@@ -204,11 +205,11 @@ static int inflate_codes(QwDeflateBitReader *reader,
         if (!decode_symbol(reader, literal, 15u, &symbol)) return 0;
         if (symbol < 256u) {
             if (*output_offset >= output_capacity)
-                return QWDEFLATE_INFLATE_OUTPUT_FULL;
+                return QW_INFLATE_OUTPUT_FULL;
             output[(*output_offset)++] = (uint8_t)symbol;
             continue;
         }
-        if (symbol == 256u) return QWDEFLATE_INFLATE_OK;
+        if (symbol == 256u) return QW_INFLATE_OK;
         if (symbol < 257u || symbol > 285u) return 0;
         {
             unsigned length_index = (unsigned)symbol - 257u;
@@ -227,9 +228,9 @@ static int inflate_codes(QwDeflateBitReader *reader,
                 if (!read_bits(reader, distance_extra[distance_symbol], &extra)) return 0;
                 back += extra;
             }
-            if (!back || back > *output_offset) return QWDEFLATE_INFLATE_ERROR;
+            if (!back || back > *output_offset) return QW_INFLATE_ERROR;
             if (length > output_capacity - *output_offset)
-                return QWDEFLATE_INFLATE_OUTPUT_FULL;
+                return QW_INFLATE_OUTPUT_FULL;
             for (i = 0; i < length; ++i) {
                 output[*output_offset] = output[*output_offset - back];
                 ++*output_offset;
@@ -238,7 +239,7 @@ static int inflate_codes(QwDeflateBitReader *reader,
     }
 }
 
-static QwDeflateInflateStatus inflate_raw_core(
+static QwInflateOutcome inflate_raw_core(
     const uint8_t *input, size_t input_size, uint8_t *output,
     size_t output_capacity, int allow_trailing, size_t *out_size,
     size_t *consumed_input_size)
@@ -249,14 +250,14 @@ static QwDeflateInflateStatus inflate_raw_core(
     if (out_size) *out_size = 0u;
     if (consumed_input_size) *consumed_input_size = 0u;
     if (!input || !out_size || (!output && output_capacity) ||
-        input_size > SIZE_MAX / 8u) return QWDEFLATE_INFLATE_ERROR;
+        input_size > SIZE_MAX / 8u) return QW_INFLATE_ERROR;
     reader.data = input;
     reader.size = input_size;
     reader.bit_offset = 0;
     while (!final_block) {
         uint32_t final_value, type;
         if (!read_bits(&reader, 1u, &final_value) ||
-            !read_bits(&reader, 2u, &type)) return QWDEFLATE_INFLATE_ERROR;
+            !read_bits(&reader, 2u, &type)) return QW_INFLATE_ERROR;
         final_block = (int)final_value;
         if (type == 0u) {
             uint32_t length, inverse;
@@ -267,7 +268,7 @@ static QwDeflateInflateStatus inflate_raw_core(
                 (size_t)length > input_size - (reader.bit_offset >> 3)) return 0;
             if ((size_t)length > output_capacity - output_offset) {
                 *out_size = output_offset;
-                return QWDEFLATE_INFLATE_OUTPUT_FULL;
+                return QW_INFLATE_OUTPUT_FULL;
             }
             if (length) {
                 memcpy(output + output_offset,
@@ -281,41 +282,45 @@ static QwDeflateInflateStatus inflate_raw_core(
                 ? build_fixed_trees(&literal, &distance)
                 : build_dynamic_trees(&reader, &literal, &distance);
             int decode_status;
-            if (!trees_ok) return QWDEFLATE_INFLATE_ERROR;
+            if (!trees_ok) return QW_INFLATE_ERROR;
             decode_status = inflate_codes(&reader, &literal, &distance,
                                           output, output_capacity,
                                           &output_offset);
-            if (decode_status != QWDEFLATE_INFLATE_OK) {
+            if (decode_status != QW_INFLATE_OK) {
                 *out_size = output_offset;
-                return (QwDeflateInflateStatus)decode_status;
+                return (QwInflateOutcome)decode_status;
             }
         } else {
-            return QWDEFLATE_INFLATE_ERROR;
+            return QW_INFLATE_ERROR;
         }
     }
     if (consumed_input_size)
         *consumed_input_size = (reader.bit_offset + 7u) / 8u;
     if (!allow_trailing && (reader.bit_offset + 7u) / 8u != input_size)
-        return QWDEFLATE_INFLATE_ERROR;
+        return QW_INFLATE_ERROR;
     *out_size = output_offset;
-    return QWDEFLATE_INFLATE_OK;
+    return QW_INFLATE_OK;
 }
 
-QwDeflateInflateStatus qwdeflate_inflate_raw_bounded(
+QwStatus qwdeflate_inflate_raw_bounded(
     const uint8_t *input, size_t input_size, uint8_t *output,
     size_t output_capacity, size_t *out_size)
 {
-    return inflate_raw_core(input, input_size, output, output_capacity,
-                            0, out_size, NULL);
+    QwInflateOutcome outcome = inflate_raw_core(
+        input, input_size, output, output_capacity, 0, out_size, NULL);
+    if (outcome == QW_INFLATE_OK) return QW_STATUS_OK;
+    if (outcome == QW_INFLATE_OUTPUT_FULL) return QW_STATUS_ERR_RESOURCE_LIMIT;
+    return QW_STATUS_ERR_FORMAT;
 }
 
-int qwdeflate_inflate_raw(const uint8_t *input, size_t input_size,
+QwStatus qwdeflate_inflate_raw(const uint8_t *input, size_t input_size,
                                uint8_t *output, size_t output_size)
 {
     size_t decoded_size = 0u;
-    return inflate_raw_core(input, input_size, output, output_size, 0,
-                            &decoded_size, NULL) == QWDEFLATE_INFLATE_OK &&
-           decoded_size == output_size;
+    QwInflateOutcome outcome = inflate_raw_core(
+        input, input_size, output, output_size, 0, &decoded_size, NULL);
+    if (outcome != QW_INFLATE_OK) return QW_STATUS_ERR_FORMAT;
+    return decoded_size == output_size ? QW_STATUS_OK : QW_STATUS_ERR_FORMAT;
 }
 
 static uint16_t read_u16_le(const uint8_t *input)
@@ -329,7 +334,7 @@ static uint32_t read_u32_le(const uint8_t *input)
            ((uint32_t)input[2] << 16) | ((uint32_t)input[3] << 24);
 }
 
-int qwdeflate_inflate_gzip(const uint8_t *input, size_t input_size,
+QwStatus qwdeflate_inflate_gzip(const uint8_t *input, size_t input_size,
                                 uint8_t *output, size_t output_size)
 {
     size_t trailer_offset;
@@ -337,53 +342,56 @@ int qwdeflate_inflate_gzip(const uint8_t *input, size_t input_size,
     size_t decoded_size = 0u;
     size_t consumed_size = 0u;
     uint8_t flags;
-    QwDeflateInflateStatus status;
+    QwInflateOutcome status;
     if (!input || (!output && output_size) || input_size < 18u)
-        return 0;
+        return QW_STATUS_ERR_FORMAT;
     if (input[0] != 0x1fu || input[1] != 0x8bu || input[2] != 8u)
-        return 0;
+        return QW_STATUS_ERR_FORMAT;
     flags = input[3];
-    if (flags & 0xe0u) return 0;
+    if (flags & 0xe0u) return QW_STATUS_ERR_FORMAT;
     trailer_offset = input_size - 8u;
-    if (payload_offset > trailer_offset) return 0;
+    if (payload_offset > trailer_offset) return QW_STATUS_ERR_FORMAT;
 
     if (flags & 0x04u) {
         size_t extra_size;
-        if (trailer_offset - payload_offset < 2u) return 0;
+        if (trailer_offset - payload_offset < 2u) return QW_STATUS_ERR_FORMAT;
         extra_size = read_u16_le(input + payload_offset);
         payload_offset += 2u;
-        if (extra_size > trailer_offset - payload_offset) return 0;
+        if (extra_size > trailer_offset - payload_offset) return QW_STATUS_ERR_FORMAT;
         payload_offset += extra_size;
     }
     if (flags & 0x08u) {
         while (payload_offset < trailer_offset && input[payload_offset])
             ++payload_offset;
-        if (payload_offset == trailer_offset) return 0;
+        if (payload_offset == trailer_offset) return QW_STATUS_ERR_FORMAT;
         ++payload_offset;
     }
     if (flags & 0x10u) {
         while (payload_offset < trailer_offset && input[payload_offset])
             ++payload_offset;
-        if (payload_offset == trailer_offset) return 0;
+        if (payload_offset == trailer_offset) return QW_STATUS_ERR_FORMAT;
         ++payload_offset;
     }
     if (flags & 0x02u) {
         uint16_t expected_header_crc;
-        if (trailer_offset - payload_offset < 2u) return 0;
+        if (trailer_offset - payload_offset < 2u) return QW_STATUS_ERR_FORMAT;
         expected_header_crc = read_u16_le(input + payload_offset);
         if ((uint16_t)qwdeflate_crc32(input, payload_offset) !=
-            expected_header_crc) return 0;
+            expected_header_crc) return QW_STATUS_ERR_FORMAT;
         payload_offset += 2u;
     }
     if (payload_offset > trailer_offset ||
         read_u32_le(input + trailer_offset + 4u) != (uint32_t)output_size)
-        return 0;
+        return QW_STATUS_ERR_FORMAT;
 
     status = inflate_raw_core(input + payload_offset,
                               trailer_offset - payload_offset, output,
                               output_size, 1, &decoded_size, &consumed_size);
-    if (status != QWDEFLATE_INFLATE_OK || decoded_size != output_size ||
-        consumed_size != trailer_offset - payload_offset) return 0;
+    if (status != QW_INFLATE_OK || decoded_size != output_size ||
+        consumed_size != trailer_offset - payload_offset)
+        return QW_STATUS_ERR_FORMAT;
     return qwdeflate_crc32(output, output_size) ==
-           read_u32_le(input + trailer_offset);
+                   read_u32_le(input + trailer_offset)
+               ? QW_STATUS_OK
+               : QW_STATUS_ERR_FORMAT;
 }

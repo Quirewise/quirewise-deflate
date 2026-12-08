@@ -20,6 +20,8 @@
  * zlib dictionary support.
  */
 
+#include "quirewise/types/status.h"
+
 #include <stddef.h>
 #include <stdint.h>
 
@@ -29,15 +31,6 @@ extern "C" {
 
 /* Bumped only for ABI-incompatible changes to the declarations below. */
 #define QUIREWISE_DEFLATE_ABI_VERSION 1u
-
-/* Outcome of a bounded inflate. OK: the whole stream was consumed.
- * OUTPUT_FULL: the stream is valid so far but needs a larger buffer; the
- * caller may retry with a bigger one. ERROR: malformed or unsupported. */
-typedef enum QwDeflateInflateStatus {
-    QWDEFLATE_INFLATE_ERROR = 0,
-    QWDEFLATE_INFLATE_OK = 1,
-    QWDEFLATE_INFLATE_OUTPUT_FULL = 2
-} QwDeflateInflateStatus;
 
 uint32_t qwdeflate_abi_version(void);
 
@@ -54,41 +47,42 @@ size_t qwdeflate_raw_bound(size_t input_size);
 size_t qwdeflate_zlib_bound(size_t input_size);
 
 /* Raw RFC 1951 inflate; output_size is the exact expected decompressed size.
- * Returns 1 on success, 0 on malformed input, wrong size or checksum. */
-int qwdeflate_inflate_raw(const uint8_t *input, size_t input_size,
+ * Returns QW_STATUS_OK, or a negative QwStatus (ERR_FORMAT). */
+QwStatus qwdeflate_inflate_raw(const uint8_t *input, size_t input_size,
                           uint8_t *output, size_t output_size);
 
 /* Raw RFC 1951 inflate into a caller-owned buffer. The complete stream must
- * consume all input; out_size reports the bytes written. */
-QwDeflateInflateStatus qwdeflate_inflate_raw_bounded(
+ * consume all input; out_size reports the bytes written. A buffer that is too
+ * small reports QW_STATUS_ERR_RESOURCE_LIMIT with the bytes written so far. */
+QwStatus qwdeflate_inflate_raw_bounded(
     const uint8_t *input, size_t input_size, uint8_t *output,
     size_t output_capacity, size_t *out_size);
 
-/* RFC 1950 zlib, Adler-32 verified. Exact-size variant returns 1/0. */
-int qwdeflate_inflate_zlib(const uint8_t *input, size_t input_size,
+/* RFC 1950 zlib, Adler-32 verified. Exact-size variant returns QwStatus. */
+QwStatus qwdeflate_inflate_zlib(const uint8_t *input, size_t input_size,
                            uint8_t *output, size_t output_size);
-QwDeflateInflateStatus qwdeflate_inflate_zlib_bounded(
+QwStatus qwdeflate_inflate_zlib_bounded(
     const uint8_t *input, size_t input_size, uint8_t *output,
     size_t output_capacity, size_t *out_size);
 
-/* RFC 1952 gzip, CRC-32 and ISIZE verified. Exact-size variant returns 1/0. */
-int qwdeflate_inflate_gzip(const uint8_t *input, size_t input_size,
+/* RFC 1952 gzip, CRC-32 and ISIZE verified. Exact-size variant returns QwStatus. */
+QwStatus qwdeflate_inflate_gzip(const uint8_t *input, size_t input_size,
                            uint8_t *output, size_t output_size);
 
 /* Stored-block encoders: no compression, but a valid stream in a known bound. */
-int qwdeflate_deflate_raw_stored(const uint8_t *input, size_t input_size,
+QwStatus qwdeflate_deflate_raw_stored(const uint8_t *input, size_t input_size,
                                  uint8_t *output, size_t output_capacity,
                                  size_t *out_size);
-int qwdeflate_deflate_zlib_stored(const uint8_t *input, size_t input_size,
+QwStatus qwdeflate_deflate_zlib_stored(const uint8_t *input, size_t input_size,
                                   uint8_t *output, size_t output_capacity,
                                   size_t *out_size);
 
 /* Compressing encoders (LZ77 + Huffman). The caller must provide
  * qwdeflate_raw_bound / qwdeflate_zlib_bound bytes of output capacity. */
-int qwdeflate_deflate_raw(const uint8_t *input, size_t input_size,
+QwStatus qwdeflate_deflate_raw(const uint8_t *input, size_t input_size,
                           uint8_t *output, size_t output_capacity,
                           size_t *out_size);
-int qwdeflate_deflate_zlib(const uint8_t *input, size_t input_size,
+QwStatus qwdeflate_deflate_zlib(const uint8_t *input, size_t input_size,
                            uint8_t *output, size_t output_capacity,
                            size_t *out_size);
 
