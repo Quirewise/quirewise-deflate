@@ -74,4 +74,4 @@ implementation rather than only self-consistency.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE) and [SECURITY.md](SECURITY.md).
+Apache-2.0. See [LICENSE](LICENSE) and [SECURITY.md](SECURITY.md).
