@@ -28,6 +28,7 @@ endif()
 
 add_library(quirewise_deflate ${QW_LIBRARY_TYPE}
     src/inflate.c
+    src/inflate_stream.c
     src/deflate_encode.c
     src/zlib_stored.c
     src/checksum.c)
@@ -100,6 +101,10 @@ if(BUILD_TESTING)
 
     qw_deflate_test(quirewise_deflate_test tests/deflate_test.c)
     qw_deflate_test(quirewise_deflate_fuzz_smoke tests/deflate_fuzz_smoke.c)
+    qw_deflate_test(quirewise_deflate_inflate_stream_test
+        tests/inflate_stream_test.c)
+    qw_deflate_test(quirewise_deflate_inflate_resume_test
+        tests/inflate_resume_test.c)
 
     if(TARGET deflatecmd)
         find_package(Python3 COMPONENTS Interpreter QUIET)
